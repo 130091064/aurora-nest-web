@@ -314,7 +314,7 @@ export default function App() {
                 />
               </label>
               <div className="token-actions">
-                <button type="button" className="btn primary" onClick={fetchGithubMe} disabled={githubLoading}>
+                <button type="button" className="btn primary" onClick={() => fetchGithubMe()} disabled={githubLoading}>
                   {githubLoading ? "获取中…" : "获取信息"}
                 </button>
                 <button
