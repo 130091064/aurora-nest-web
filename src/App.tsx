@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
+
+const API_SERVERLESS_URL = import.meta.env.VITE_API_SERVERLESS_URL || '';
+const API_SERVER_URL = import.meta.env.VITE_API_SERVER_URL || '';
+
+type ApiSource = 'serverless' | 'server';
 
 type Item = {
   id: string;
@@ -22,6 +27,10 @@ type GithubMe = {
 };
 
 export default function App() {
+  // API 源
+  const [apiSource, setApiSource] = useState<ApiSource>('serverless');
+  const [switchingSource, setSwitchingSource] = useState(false);
+
   // Items 表单
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -36,12 +45,29 @@ export default function App() {
   const [githubError, setGithubError] = useState<string | null>(null);
 
   const canSubmit = useMemo(() => title.trim() && content.trim(), [title, content]);
+  const hasLoadedItems = useRef(false);
+
+  // 根据源获取 API URL
+  const getApiUrl = (source: ApiSource) => {
+    return source === 'serverless' ? API_SERVERLESS_URL : API_SERVER_URL;
+  };
+
+  async function toggleApiSource() {
+    setSwitchingSource(true);
+    const newSource: ApiSource = apiSource === 'serverless' ? 'server' : 'serverless';
+    setApiSource(newSource);
+    // 如果 token 存在，则重新获取 GitHub 信息
+    if (token.trim()) {
+      await fetchGithubMe(newSource);
+    }
+    setSwitchingSource(false);
+  }
 
   async function loadItems() {
     setItemsLoading(true);
     setItemsError(null);
     try {
-      const res = await fetch("/api/items");
+      const res = await fetch(`${API_SERVERLESS_URL}/api/items`);
       if (!res.ok) throw new Error(`GET /api/items failed: ${res.status}`);
       const data = (await res.json()) as Item[];
       setItems(data);
@@ -53,13 +79,16 @@ export default function App() {
   }
 
   useEffect(() => {
-    loadItems();
+    if (!hasLoadedItems.current) {
+      hasLoadedItems.current = true;
+      loadItems();
+    }
   }, []);
 
   async function createItem() {
     setItemsError(null);
     try {
-      const res = await fetch("/api/items", {
+      const res = await fetch(`${API_SERVERLESS_URL}/api/items`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, content }),
@@ -79,7 +108,7 @@ export default function App() {
   async function deleteItem(id: string) {
     setItemsError(null);
     try {
-      const res = await fetch(`/api/items/${id}`, { method: "DELETE" });
+      const res = await fetch(`${API_SERVERLESS_URL}/api/items/${id}`, { method: "DELETE" });
       if (!res.ok) {
         const text = await res.text().catch(() => "");
         throw new Error(`DELETE /api/items/${id} failed: ${res.status} ${text}`);
@@ -90,7 +119,7 @@ export default function App() {
     }
   }
 
-  async function fetchGithubMe() {
+  async function fetchGithubMe(source?: ApiSource) {
     setGithubLoading(true);
     setGithubError(null);
     setMe(null);
@@ -99,7 +128,8 @@ export default function App() {
       const t = token.trim();
       if (!t) throw new Error("Please input GitHub token");
 
-      const res = await fetch("/api/github/me", {
+      const baseUrl = source ? getApiUrl(source) : getApiUrl(apiSource);
+      const res = await fetch(`${baseUrl}/api/github/me`, {
         headers: { Authorization: `Bearer ${t}` },
       });
 
@@ -119,11 +149,68 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="hero">
+      <header className="hero" style={{ 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'space-between',
+        gap: '1rem'
+      }}>
         <p className="hero-tag">Aurora · Nest · Prisma · GitHub</p>
+        <button 
+          type="button" 
+          className="btn primary" 
+          onClick={toggleApiSource}
+          disabled={switchingSource || itemsLoading}
+          style={{
+            fontSize: '0.875rem',
+            padding: '0.625rem 1.5rem',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {switchingSource ? '🔄 切换中...' : `🔄 当前后端: ${apiSource === 'serverless' ? 'Serverless' : '云服务器'} | 点击切换`}
+        </button>
       </header>
 
-      <main className="panel-stack">
+      <main className="panel-stack" style={{ position: 'relative' }}>
+        {switchingSource && (
+          <div style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(15, 23, 42, 0.95)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            borderRadius: '1rem'
+          }}>
+            <div style={{
+              fontSize: '3rem',
+              animation: 'spin 1s linear infinite',
+              marginBottom: '1rem'
+            }}>
+              🔄
+            </div>
+            <p style={{
+              fontSize: '1.25rem',
+              fontWeight: '600',
+              color: '#818cf8',
+              marginBottom: '0.5rem'
+            }}>
+              正在切换后端服务源...
+            </p>
+            <p style={{
+              fontSize: '0.875rem',
+              color: '#94a3b8'
+            }}>
+              切换至 {apiSource === 'serverless' ? '云服务器' : 'Serverless'}
+            </p>
+          </div>
+        )}
         <section className="panel">
           <div className="panel-header">
             <div>

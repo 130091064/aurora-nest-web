@@ -22,6 +22,15 @@ a {
   color: inherit;
 }
 
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .app-shell {
   min-height: 100vh;
   padding: clamp(32px, 6vw, 80px) clamp(16px, 6vw, 120px) 96px;
